@@ -120,6 +120,7 @@ create table if not exists public.user_settings (
   debrid_provider text not null default 'none'
     check (debrid_provider in ('none','realdebrid','torbox','alldebrid','premiumize','debridlink')),
   debrid_api_key text default '',
+  tmdb_api_key text default '',
   updated_at timestamptz not null default now()
 );
 

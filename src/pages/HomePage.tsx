@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
-import { getCatalog, searchCatalog } from '../lib/api';
+import { getCatalog, getInternationalTitles } from '../lib/api';
 import { MediaSummary } from '../types/media';
 import { HeroSpotlight } from '../components/HeroSpotlight';
 import { MediaRail } from '../components/MediaRail';
@@ -34,7 +34,7 @@ const initialState: RailState = {
 };
 
 export const HomePage: React.FC = () => {
-  const { history } = useApp();
+  const { history, settings } = useApp();
   const [data, setData] = useState<RailState>(initialState);
   const [loading, setLoading] = useState(true);
 
@@ -50,9 +50,9 @@ export const HomePage: React.FC = () => {
       getCatalog('movie', 'top', { genre: 'Sci-Fi' }),
       getCatalog('movie', 'top', { genre: 'Thriller' }),
       getCatalog('movie', 'top', { genre: 'Animation' }),
-      searchCatalog('Hindi', 'movie'),
-      searchCatalog('Korean', 'series'),
-      searchCatalog('Anime', 'series'),
+      getInternationalTitles('hi', 'movie', settings.tmdbApiKey, 1).then((r) => r.items),
+      getInternationalTitles('ko', 'series', settings.tmdbApiKey, 1).then((r) => r.items),
+      getInternationalTitles('ja', 'series', settings.tmdbApiKey, 1).then((r) => r.items),
     ]).then((results) => {
       if (!active) return;
       const pick = (idx: number) =>
@@ -76,7 +76,7 @@ export const HomePage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [settings.tmdbApiKey]);
 
   const continueItems: MediaSummary[] = useMemo(
     () =>
@@ -148,9 +148,10 @@ export const HomePage: React.FC = () => {
 
         <MediaRail
           title="Bollywood & Hindi"
-          subtitle="Indian cinema & Hindi dubbed hits"
+          subtitle="Indian cinema & Hindi hits"
           items={data.bollywood}
           loading={loading}
+          action={seeAllLink('/international')}
         />
 
         <MediaRail

@@ -121,6 +121,33 @@ export const SettingsPage: React.FC = () => {
           </div>
         </section>
 
+        {/* Optional Free TMDB API Key for Unlimited International Discovery */}
+        <section className="rounded-3xl glass p-6 space-y-3">
+          <div className="flex items-center gap-2">
+            <Globe2 className="h-4 w-4 text-cyan-400" />
+            <h2 className="text-[17px] font-semibold text-white">Unlimited International Movies (Optional Free TMDB Key)</h2>
+          </div>
+          <p className="text-[13px] text-white/55">
+            Rain Movies already includes a curated 21-language World Cinema catalog with zero setup. Add a free TMDB API key to unlock unlimited live discovery across every language on Earth (with automatic IMDb ID & Torrentio stream matching).
+          </p>
+          <input
+            type="password"
+            value={draft.tmdbApiKey || ''}
+            onChange={(e) => setDraft({ ...draft, tmdbApiKey: e.target.value })}
+            placeholder="Paste optional TMDB v3 API Key"
+            className="w-full rounded-xl bg-white/[0.07] border border-white/10 px-4 py-2.5 text-[13.5px] text-white placeholder:text-white/30 outline-none focus:border-white/30"
+          />
+          <a
+            href="https://www.themoviedb.org/settings/api"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 text-[12.5px] text-[#2997FF] hover:underline"
+          >
+            Get a free TMDB API key
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </section>
+
         {/* Debrid Integration */}
         <section className="rounded-3xl glass p-6 space-y-4">
           <div className="flex items-center gap-2">

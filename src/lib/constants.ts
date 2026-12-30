@@ -174,6 +174,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   preferredSubtitleLang: 'eng',
   debridProvider: 'none',
   debridApiKey: '',
+  tmdbApiKey: '',
 };
 
 export const WORLD_COLLECTIONS = [

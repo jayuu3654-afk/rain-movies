@@ -1,0 +1,235 @@
+import { MediaType } from '../types/media';
+
+export interface InternationalLanguage {
+  code: string; // ISO 639-1 code (used by TMDB discover)
+  torrentioCode: string;
+  label: string;
+  native: string;
+  flag: string;
+  region: string;
+  curatedMovies: string[]; // Real IMDb IDs fetched live from Cinemeta
+  curatedSeries: string[];
+}
+
+// Curated real IMDb IDs so every single language has rich, real international
+// movies & series immediately with ZERO API key required.
+// When a user adds a free TMDB API key in Settings, Rain Movies upgrades each
+// language to infinite live discovery via TMDB /discover!
+export const INTERNATIONAL_LANGUAGES: InternationalLanguage[] = [
+  {
+    code: 'hi',
+    torrentioCode: 'hindi',
+    label: 'Hindi',
+    native: 'हिन्दी',
+    flag: '🇮🇳',
+    region: 'India',
+    curatedMovies: ['tt15354916', 'tt12844910', 'tt13751694', 'tt1187043', 'tt0986264', 'tt10295212', 'tt23849204', 'tt10698680', 'tt14914988', 'tt2395469', 'tt5074352', 'tt8108198'],
+    curatedSeries: ['tt9544034', 'tt6473300', 'tt12004706', 'tt11912196', 'tt10186910', 'tt7908628'],
+  },
+  {
+    code: 'ta',
+    torrentioCode: 'tamil',
+    label: 'Tamil',
+    native: 'தமிழ்',
+    flag: '🇮🇳',
+    region: 'India',
+    curatedMovies: ['tt9179430', 'tt11396520', 'tt11580854', 'tt15097216', 'tt21121244', 'tt12590266', 'tt2666623', 'tt0101649', 'tt10189514', 'tt15654328'],
+    curatedSeries: ['tt13883366', 'tt21164810', 'tt11716888', 'tt1060240'],
+  },
+  {
+    code: 'te',
+    torrentioCode: 'telugu',
+    label: 'Telugu',
+    native: 'తెలుగు',
+    flag: '🇮🇳',
+    region: 'India',
+    curatedMovies: ['tt8178634', 'tt2631186', 'tt4849438', 'tt9389998', 'tt12735488', 'tt13818368', 'tt15327088', 'tt10811166', 'tt15433956', 'tt8291224'],
+    curatedSeries: ['tt13406094', 'tt27620641', 'tt19863578'],
+  },
+  {
+    code: 'ml',
+    torrentioCode: 'malayalam',
+    label: 'Malayalam',
+    native: 'മലയാളം',
+    flag: '🇮🇳',
+    region: 'India',
+    curatedMovies: ['tt12861850', 'tt3417422', 'tt10534500', 'tt29780421', 'tt27549844', 'tt28226790', 'tt14041786', 'tt2358592', 'tt13250628', 'tt9390066'],
+    curatedSeries: ['tt28076458', 'tt31161802'],
+  },
+  {
+    code: 'kn',
+    torrentioCode: 'kannada',
+    label: 'Kannada',
+    native: 'ಕನ್ನಡ',
+    flag: '🇮🇳',
+    region: 'India',
+    curatedMovies: ['tt7838252', 'tt10698680', 'tt15327088', 'tt13664684', 'tt14827656', 'tt9179428', 'tt2355748', 'tt2176013'],
+    curatedSeries: ['tt19724092', 'tt13847502'],
+  },
+  {
+    code: 'pa',
+    torrentioCode: 'punjabi',
+    label: 'Punjabi',
+    native: 'ਪੰਜਾਬੀ',
+    flag: '🇮🇳',
+    region: 'India',
+    curatedMovies: ['tt3787676', 'tt4520820', 'tt8581198', 'tt10370822', 'tt14160856', 'tt4851630', 'tt6427182', 'tt8740778'],
+    curatedSeries: ['tt12624392', 'tt27987047'],
+  },
+  {
+    code: 'bn',
+    torrentioCode: 'bengali',
+    label: 'Bengali',
+    native: 'বাংলা',
+    flag: '🇧🇩',
+    region: 'South Asia',
+    curatedMovies: ['tt0048473', 'tt0057913', 'tt0058086', 'tt1143069', 'tt2299985', 'tt5824826', 'tt9223540', 'tt6061968'],
+    curatedSeries: ['tt13870068', 'tt11214122', 'tt20256528'],
+  },
+  {
+    code: 'ko',
+    torrentioCode: 'korean',
+    label: 'Korean',
+    native: '한국어',
+    flag: '🇰🇷',
+    region: 'East Asia',
+    curatedMovies: ['tt6751668', 'tt0364569', 'tt5700672', 'tt1588170', 'tt5215952', 'tt4016934', 'tt12477480', 'tt1190539', 'tt0353969', 'tt29705849'],
+    curatedSeries: ['tt10919420', 'tt10850932', 'tt11126994', 'tt1312171', 'tt6611916', 'tt13821126', 'tt15477488', 'tt18310644'],
+  },
+  {
+    code: 'ja',
+    torrentioCode: 'japanese',
+    label: 'Japanese',
+    native: '日本語',
+    flag: '🇯🇵',
+    region: 'East Asia',
+    curatedMovies: ['tt0245429', 'tt5311514', 'tt23289160', 'tt0047478', 'tt0347149', 'tt0119698', 'tt14039582', 'tt16358384', 'tt8075192', 'tt0095327'],
+    curatedSeries: ['tt2560140', 'tt0877057', 'tt12343534', 'tt0988824', 'tt0388629', 'tt10795658', 'tt9335498', 'tt0994314'],
+  },
+  {
+    code: 'zh',
+    torrentioCode: 'chinese',
+    label: 'Chinese',
+    native: '中文',
+    flag: '🇨🇳',
+    region: 'East Asia',
+    curatedMovies: ['tt0118694', 'tt0190332', 'tt0299977', 'tt0338564', 'tt1220719', 'tt0373074', 'tt0099052', 'tt1091938', 'tt7605074', 'tt10011306'],
+    curatedSeries: ['tt14069590', 'tt9392170', 'tt12781580', 'tt8848268'],
+  },
+  {
+    code: 'es',
+    torrentioCode: 'spanish',
+    label: 'Spanish',
+    native: 'Español',
+    flag: '🇪🇸',
+    region: 'Europe & LatAm',
+    curatedMovies: ['tt0457430', 'tt1305806', 'tt3011894', 'tt0245712', 'tt0275847', 'tt4857264', 'tt0095765', 'tt16565610', 'tt0318462', 'tt0405094'],
+    curatedSeries: ['tt6468322', 'tt7134908', 'tt2707408', 'tt5290382', 'tt8714904', 'tt2861424'],
+  },
+  {
+    code: 'fr',
+    torrentioCode: 'french',
+    label: 'French',
+    native: 'Français',
+    flag: '🇫🇷',
+    region: 'Europe',
+    curatedMovies: ['tt1675434', 'tt0211915', 'tt0113247', 'tt8613070', 'tt17009710', 'tt0462538', 'tt0116477', 'tt0053198', 'tt1045658', 'tt1255953'],
+    curatedSeries: ['tt2531336', 'tt4277922', 'tt9253284', 'tt1379276'],
+  },
+  {
+    code: 'de',
+    torrentioCode: 'german',
+    label: 'German',
+    native: 'Deutsch',
+    flag: '🇩🇪',
+    region: 'Europe',
+    curatedMovies: ['tt0405094', 'tt0363163', 'tt0130827', 'tt0082096', 'tt1016150', 'tt0245574', 'tt13610562', 'tt0360486'],
+    curatedSeries: ['tt5753856', 'tt11509198', 'tt4378376', 'tt14961048', 'tt1618040'],
+  },
+  {
+    code: 'it',
+    torrentioCode: 'italian',
+    label: 'Italian',
+    native: 'Italiano',
+    flag: '🇮🇹',
+    region: 'Europe',
+    curatedMovies: ['tt0118799', 'tt0095765', 'tt0060196', 'tt0064116', 'tt0056801', 'tt2358891', 'tt0053779', 'tt14488346', 'tt10919844'],
+    curatedSeries: ['tt2049116', 'tt7278862', 'tt1380154', 'tt6111574'],
+  },
+  {
+    code: 'tr',
+    torrentioCode: 'turkish',
+    label: 'Turkish',
+    native: 'Türkçe',
+    flag: '🇹🇷',
+    region: 'Middle East / Europe',
+    curatedMovies: ['tt10431500', 'tt2758880', 'tt1827487', 'tt0476735', 'tt6316138', 'tt4645330', 'tt29705849', 'tt7713068'],
+    curatedSeries: ['tt4468740', 'tt7891512', 'tt1848220', 'tt11580118', 'tt12392504'],
+  },
+  {
+    code: 'ar',
+    torrentioCode: 'arabic',
+    label: 'Arabic',
+    native: 'العربية',
+    flag: '🇸🇦',
+    region: 'MENA',
+    curatedMovies: ['tt8267604', 'tt0825232', 'tt2888046', 'tt1182345', 'tt0954947', 'tt5834262', 'tt13847056'],
+    curatedSeries: ['tt11426510', 'tt11005128', 'tt10085684'],
+  },
+  {
+    code: 'fa',
+    torrentioCode: 'persian',
+    label: 'Persian',
+    native: 'فارسی',
+    flag: '🇮🇷',
+    region: 'Middle East',
+    curatedMovies: ['tt1832382', 'tt5186714', 'tt1360860', 'tt0118849', 'tt0119008', 'tt0160509', 'tt0208990', 'tt1169774'],
+    curatedSeries: ['tt5893106', 'tt11185950'],
+  },
+  {
+    code: 'ru',
+    torrentioCode: 'russian',
+    label: 'Russian',
+    native: 'Русский',
+    flag: '🇷🇺',
+    region: 'Eastern Europe',
+    curatedMovies: ['tt2802154', 'tt0091251', 'tt0079944', 'tt0060107', 'tt0069293', 'tt6304162', 'tt0403358', 'tt0118767'],
+    curatedSeries: ['tt7366338', 'tt10155688', 'tt5182866'],
+  },
+  {
+    code: 'pt',
+    torrentioCode: 'portuguese',
+    label: 'Portuguese',
+    native: 'Português',
+    flag: '🇧🇷',
+    region: 'LatAm / Europe',
+    curatedMovies: ['tt0317248', 'tt0861739', 'tt1555149', 'tt0140888', 'tt3697842', 'tt2299985', 'tt10620868'],
+    curatedSeries: ['tt4922804', 'tt11947198', 'tt7221388'],
+  },
+  {
+    code: 'th',
+    torrentioCode: 'thai',
+    label: 'Thai',
+    native: 'ไทย',
+    flag: '🇹🇭',
+    region: 'Southeast Asia',
+    curatedMovies: ['tt6788942', 'tt0364151', 'tt0427954', 'tt0470962', 'tt1216496', 'tt13463646', 'tt1937390'],
+    curatedSeries: ['tt8820590', 'tt14042376', 'tt10838180'],
+  },
+  {
+    code: 'id',
+    torrentioCode: 'indonesian',
+    label: 'Indonesian',
+    native: 'Bahasa',
+    flag: '🇮🇩',
+    region: 'Southeast Asia',
+    curatedMovies: ['tt1899353', 'tt2265171', 'tt7076834', 'tt13249576', 'tt9000302', 'tt1753404'],
+    curatedSeries: ['tt11127694', 'tt20245848'],
+  },
+];
+
+export function getInternationalLanguage(code: string): InternationalLanguage {
+  return (
+    INTERNATIONAL_LANGUAGES.find((l) => l.code === code) || INTERNATIONAL_LANGUAGES[0]
+  );
+}

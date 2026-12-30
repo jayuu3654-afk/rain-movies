@@ -53,6 +53,7 @@ export async function loadSettings(): Promise<UserSettings> {
     preferredSubtitleLang: data.preferred_subtitle_lang || local.preferredSubtitleLang,
     debridProvider: data.debrid_provider || local.debridProvider,
     debridApiKey: data.debrid_api_key || local.debridApiKey,
+    tmdbApiKey: data.tmdb_api_key || local.tmdbApiKey,
   };
   writeLocal(KEYS.settings, merged);
   return merged;
@@ -72,6 +73,7 @@ export async function saveSettings(settings: UserSettings): Promise<void> {
     preferred_subtitle_lang: settings.preferredSubtitleLang,
     debrid_provider: settings.debridProvider,
     debrid_api_key: settings.debridApiKey,
+    tmdb_api_key: settings.tmdbApiKey || '',
     updated_at: new Date().toISOString(),
   });
 }

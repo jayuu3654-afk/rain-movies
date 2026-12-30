@@ -7,6 +7,7 @@ const navLinks = [
   { to: '/', label: 'Home' },
   { to: '/movies', label: 'Movies' },
   { to: '/series', label: 'Series' },
+  { to: '/international', label: 'World' },
   { to: '/watchlist', label: 'Watchlist' },
 ];
 

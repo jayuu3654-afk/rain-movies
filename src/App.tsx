@@ -6,6 +6,7 @@ import { SearchModal } from './components/SearchModal';
 import { AuthModal } from './components/AuthModal';
 import { HomePage } from './pages/HomePage';
 import { BrowsePage } from './pages/BrowsePage';
+import { InternationalPage } from './pages/InternationalPage';
 import { DetailPage } from './pages/DetailPage';
 import { WatchPage } from './pages/WatchPage';
 import { WatchlistPage } from './pages/WatchlistPage';
@@ -25,6 +26,7 @@ const AppShell: React.FC = () => {
         <Route path="/" element={<HomePage />} />
         <Route path="/movies" element={<BrowsePage type="movie" />} />
         <Route path="/series" element={<BrowsePage type="series" />} />
+        <Route path="/international" element={<InternationalPage />} />
         <Route path="/title/:type/:id" element={<DetailPage />} />
         <Route path="/watch/:type/:id" element={<WatchPage />} />
         <Route path="/watchlist" element={<WatchlistPage />} />

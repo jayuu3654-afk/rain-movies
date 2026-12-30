@@ -104,6 +104,7 @@ export interface UserSettings {
   preferredSubtitleLang: string;
   debridProvider: DebridProvider;
   debridApiKey: string;
+  tmdbApiKey?: string;
 }
 
 export interface WatchlistItem {

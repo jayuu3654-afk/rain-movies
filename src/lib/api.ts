@@ -7,6 +7,7 @@ import {
   SubtitleItem,
   UserSettings,
 } from '../types/media';
+import { getInternationalLanguage } from './international';
 import { SUBTITLE_LANG_MAP } from './constants';
 import { parseTorrentioStream } from './streamParser';
 
@@ -275,4 +276,86 @@ export async function getSubtitles(
         langLabel: SUBTITLE_LANG_MAP[lang] || lang.toUpperCase(),
       };
     });
+}
+
+// ── International / Multi-Language Discovery ─────────────────────────────────
+// Works out-of-the-box with ZERO API key using curated real IMDb IDs fetched
+// live from Cinemeta, AND upgrades seamlessly to infinite TMDB /discover when
+// a free TMDB API key is saved in Settings or VITE_TMDB_API_KEY.
+export async function getInternationalTitles(
+  langCode: string,
+  type: MediaType,
+  tmdbApiKey?: string,
+  page = 1
+): Promise<{ items: MediaSummary[]; source: 'tmdb' | 'curated'; hasMore: boolean }> {
+  const key = (tmdbApiKey || (import.meta.env.VITE_TMDB_API_KEY as string | undefined) || '').trim();
+
+  if (key) {
+    try {
+      const endpoint = type === 'series' ? 'tv' : 'movie';
+      const discoverUrl = `https://api.themoviedb.org/3/discover/${endpoint}?api_key=${encodeURIComponent(
+        key
+      )}&with_original_language=${encodeURIComponent(langCode)}&sort_by=popularity.desc&page=${page}`;
+      const res = await fetch(discoverUrl);
+      if (res.ok) {
+        const json = (await res.json()) as {
+          results?: Array<Record<string, unknown>>;
+          total_pages?: number;
+        };
+        const results = (json.results || []).slice(0, 18);
+
+        // Resolve real IMDb IDs so Torrentio streams work on every international title
+        const resolved = await Promise.all(
+          results.map(async (r) => {
+            const tmdbId = r.id;
+            try {
+              const extRes = await fetch(
+                `https://api.themoviedb.org/3/${endpoint}/${tmdbId}/external_ids?api_key=${encodeURIComponent(key)}`
+              );
+              const ext = extRes.ok ? ((await extRes.json()) as { imdb_id?: string }) : {};
+              if (!ext.imdb_id) return null;
+              const release = String(r.release_date || r.first_air_date || '');
+              return {
+                id: ext.imdb_id,
+                type,
+                name: String(r.title || r.name || 'Untitled'),
+                poster: r.poster_path ? `https://image.tmdb.org/t/p/w500${r.poster_path}` : undefined,
+                background: r.backdrop_path
+                  ? `https://image.tmdb.org/t/p/original${r.backdrop_path}`
+                  : undefined,
+                description: typeof r.overview === 'string' ? r.overview : undefined,
+                releaseInfo: release,
+                year: release.slice(0, 4),
+                imdbRating: r.vote_average ? Number(r.vote_average).toFixed(1) : undefined,
+              } as MediaSummary;
+            } catch {
+              return null;
+            }
+          })
+        );
+
+        const valid = resolved.filter((x): x is MediaSummary => x !== null);
+        if (valid.length > 0) {
+          return {
+            items: valid,
+            source: 'tmdb',
+            hasMore: page < (json.total_pages || 1),
+          };
+        }
+      }
+    } catch {
+      // Gracefully fall back to curated Cinemeta IDs below
+    }
+  }
+
+  // Zero-key curated international catalog fetched live from Cinemeta
+  const lang = getInternationalLanguage(langCode);
+  const ids = type === 'series' ? lang.curatedSeries : lang.curatedMovies;
+  const uniqueIds = Array.from(new Set(ids));
+  const settled = await Promise.allSettled(uniqueIds.map((id) => getMediaDetail(type, id)));
+  const items = settled
+    .filter((s): s is PromiseFulfilledResult<MediaDetail> => s.status === 'fulfilled')
+    .map((s) => s.value);
+
+  return { items, source: 'curated', hasMore: false };
 }
