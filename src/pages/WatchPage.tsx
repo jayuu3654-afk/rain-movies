@@ -6,15 +6,14 @@ import {
   Copy,
   ExternalLink,
   Link2,
+  MoreVertical,
   Play,
-  Server,
   Settings,
   Shield,
   ShieldAlert,
   Subtitles,
   Tv,
   Tv2,
-  Zap,
 } from 'lucide-react';
 import { getCatalog, getMediaDetail, getSubtitles } from '../lib/api';
 import { findToonStreamServers } from '../lib/toonstream';
@@ -150,6 +149,7 @@ export const WatchPage: React.FC = () => {
   const [servers, setServers] = useState<EmbedServer[]>([]);
   const [activeServerId, setActiveServerId] = useState<string>('');
   const [probing, setProbing] = useState(false);
+  const [serverMenuOpen, setServerMenuOpen] = useState(false);
 
   const [customUrl, setCustomUrl] = useState('');
   const [activeUrl, setActiveUrl] = useState<string>(state.stream?.url || '');
@@ -344,6 +344,91 @@ export const WatchPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* 3-Dot Server Selector Menu */}
+          {mode === 'embed' && activeServer && (
+            <div className="relative">
+              <button
+                onClick={() => setServerMenuOpen((prev) => !prev)}
+                className="inline-flex items-center gap-2 rounded-full bg-white/[0.08] border border-white/15 px-3.5 py-1.5 text-[12px] font-medium text-white hover:bg-white/[0.15] transition"
+                aria-label="Select server"
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    probing
+                      ? 'bg-amber-400 animate-pulse'
+                      : activeServer.status === 'online'
+                      ? 'bg-emerald-400'
+                      : 'bg-white/40'
+                  }`}
+                />
+                <span className="max-w-[130px] truncate">{activeServer.label}</span>
+                <MoreVertical className="h-3.5 w-3.5 text-white/70" />
+              </button>
+
+              {serverMenuOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setServerMenuOpen(false)}
+                  />
+                  <div className="absolute right-0 top-11 z-50 w-72 overflow-hidden rounded-2xl glass-strong shadow-2xl border border-white/15">
+                    <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
+                      <span className="text-[12px] font-semibold text-white">
+                        {probing ? 'Testing Servers...' : `Servers (${servers.length})`}
+                      </span>
+                      <span className="text-[11px] text-white/45">Auto-ranked</span>
+                    </div>
+                    <div className="max-h-72 overflow-y-auto p-1.5 space-y-0.5">
+                      {servers.map((srv) => {
+                        const active = srv.id === activeServer.id;
+                        return (
+                          <button
+                            key={srv.id}
+                            onClick={() => {
+                              setActiveServerId(srv.id);
+                              setServerMenuOpen(false);
+                            }}
+                            className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[12.5px] transition ${
+                              active
+                                ? 'bg-[#2997FF]/25 text-white border border-[#2997FF]/40'
+                                : 'text-white/80 hover:bg-white/[0.08] border border-transparent'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className={`h-2 w-2 shrink-0 rounded-full ${
+                                  srv.status === 'online'
+                                    ? 'bg-emerald-400'
+                                    : srv.status === 'slow'
+                                    ? 'bg-white/25'
+                                    : 'bg-amber-400 animate-pulse'
+                                }`}
+                              />
+                              <span className="truncate font-medium">{srv.label}</span>
+                              {srv.source === 'toonstream' && (
+                                <span className="rounded bg-white/15 px-1.5 py-0.5 text-[9.5px] font-semibold uppercase text-cyan-200">
+                                  Hindi
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {srv.status === 'online' && srv.latencyMs ? (
+                                <span className="text-[10.5px] text-white/40 tabular-nums">
+                                  {srv.latencyMs}ms
+                                </span>
+                              ) : null}
+                              {active && <Check className="h-3.5 w-3.5 text-[#2997FF]" />}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
           {/* Ad-Guard / Redirect Blocker Shield */}
           <button
             onClick={() => setShieldOn((prev) => !prev)}
@@ -388,44 +473,8 @@ export const WatchPage: React.FC = () => {
 
       {mode === 'embed' && activeServer ? (
         <main className="mx-auto w-full max-w-[1440px]">
-          {/* Auto-probed server switcher */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar border-b border-white/[0.08] bg-[#09090c] px-4 sm:px-6 py-2.5">
-            <span className="inline-flex items-center gap-1.5 shrink-0 text-[11.5px] font-medium text-white/50 mr-1">
-              {probing ? <Zap className="h-3.5 w-3.5 text-amber-400 animate-pulse" /> : <Server className="h-3.5 w-3.5" />}
-              {probing ? 'Testing...' : 'Servers:'}
-            </span>
-            {servers.map((srv) => {
-              const active = srv.id === activeServer.id;
-              return (
-                <button
-                  key={srv.id}
-                  onClick={() => setActiveServerId(srv.id)}
-                  className={`inline-flex items-center gap-1.5 shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition ${
-                    active
-                      ? 'bg-[#2997FF] text-white'
-                      : 'bg-white/[0.06] text-white/75 border border-white/[0.08] hover:bg-white/[0.14] hover:text-white'
-                  }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${
-                      srv.status === 'online'
-                        ? 'bg-emerald-400'
-                        : srv.status === 'slow'
-                        ? 'bg-white/30'
-                        : 'bg-amber-400 animate-pulse'
-                    }`}
-                  />
-                  {srv.label}
-                  {srv.source === 'toonstream' && (
-                    <span className="rounded bg-white/15 px-1 text-[9.5px] uppercase">Hindi</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
           {/* Player iframe with strict Ad-Guard Sandbox */}
-          <div className="relative w-full bg-black aspect-video max-h-[76vh]">
+          <div className="relative w-full bg-black aspect-video max-h-[82vh]">
             <iframe
               key={`${activeServer.url}-${shieldOn ? 's1' : 's0'}`}
               src={activeServer.url}
