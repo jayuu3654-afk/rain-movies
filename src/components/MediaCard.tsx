@@ -23,17 +23,18 @@ export const MediaCard: React.FC<MediaCardProps> = ({ item, progress, compact })
   return (
     <Link
       to={`/title/${item.type}/${item.id}`}
-      className={`group relative block shrink-0 snap-start outline-none ${
+      className={`group relative block shrink-0 snap-start outline-none [contain:layout_style] ${
         compact ? 'w-[148px] sm:w-[168px]' : 'w-full'
       }`}
     >
-      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl bg-[#111114] border border-white/[0.08] transition-all duration-300 ease-out group-hover:scale-[1.03] group-hover:border-white/25 group-hover:shadow-[0_18px_40px_rgba(0,0,0,0.75)]">
+      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl bg-[#111114] border border-white/[0.08] transition-[transform,border-color] duration-200 ease-out group-hover:scale-[1.03] group-hover:border-white/25 will-change-transform">
         {item.poster ? (
           <img
             src={item.poster}
             alt={item.name}
             loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
+            decoding="async"
+            className="h-full w-full object-cover"
             onError={(e) => {
               (e.currentTarget as HTMLImageElement).style.opacity = '0';
             }}
@@ -44,11 +45,11 @@ export const MediaCard: React.FC<MediaCardProps> = ({ item, progress, compact })
           </div>
         )}
 
-        {/* Top gradient & badges */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30 opacity-60 transition-opacity duration-300 group-hover:opacity-100" />
+        {/* Top gradient & badges (no per-card backdrop-blur for smooth 60fps scroll) */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/25 opacity-60 transition-opacity duration-200 group-hover:opacity-100" />
 
         {item.imdbRating && (
-          <div className="absolute left-2.5 top-2.5 flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-md border border-white/10">
+          <div className="absolute left-2.5 top-2.5 flex items-center gap-1 rounded-full bg-black/75 px-2 py-0.5 text-[11px] font-semibold text-white border border-white/10">
             <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
             {item.imdbRating}
           </div>
@@ -57,10 +58,10 @@ export const MediaCard: React.FC<MediaCardProps> = ({ item, progress, compact })
         <button
           onClick={handleBookmark}
           title={saved ? 'Remove from Watchlist' : 'Add to Watchlist'}
-          className={`absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full backdrop-blur-md border transition-all duration-200 ${
+          className={`absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full border transition-all duration-150 ${
             saved
               ? 'bg-white text-black border-white opacity-100'
-              : 'bg-black/50 text-white border-white/15 opacity-0 group-hover:opacity-100 hover:bg-white/20'
+              : 'bg-black/70 text-white border-white/15 opacity-0 group-hover:opacity-100 hover:bg-white/25'
           }`}
         >
           {saved ? <Check className="h-3.5 w-3.5 stroke-[2.5]" /> : <Bookmark className="h-3.5 w-3.5" />}

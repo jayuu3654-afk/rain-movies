@@ -60,7 +60,7 @@ export const MediaRail: React.FC<MediaRailProps> = ({
 
       <div
         ref={scrollerRef}
-        className="no-scrollbar flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory scroll-smooth"
+        className="no-scrollbar flex gap-4 overflow-x-auto pb-2 snap-x snap-proximity overscroll-x-contain"
       >
         {loading
           ? Array.from({ length: 8 }).map((_, i) => (
