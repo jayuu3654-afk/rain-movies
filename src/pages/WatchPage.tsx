@@ -16,7 +16,7 @@ import {
   Tv2,
 } from 'lucide-react';
 import { getCatalog, getMediaDetail, getSubtitles } from '../lib/api';
-import { findToonStreamServers } from '../lib/toonstream';
+import { buildUnifiedServers, UnifiedServer } from '../lib/servers';
 import { Episode, MediaDetail, MediaSummary, MediaType, ParsedStream, SubtitleItem } from '../types/media';
 import { VideoPlayer } from '../components/VideoPlayer';
 import { MediaCard } from '../components/MediaCard';
@@ -26,90 +26,6 @@ interface LocationState {
   detail?: MediaDetail;
   stream?: ParsedStream;
   episode?: Episode | null;
-}
-
-interface EmbedServer {
-  id: string;
-  label: string;
-  url: string;
-  source: 'toonstream' | 'global';
-  status?: 'checking' | 'online' | 'slow';
-  latencyMs?: number;
-}
-
-function buildGlobalServers(
-  type: MediaType,
-  imdbId: string,
-  season = 1,
-  episode = 1
-): EmbedServer[] {
-  if (type === 'series') {
-    return [
-      {
-        id: '2embed',
-        label: '2Embed',
-        url: `https://www.2embed.cc/embedtv/${encodeURIComponent(imdbId)}&s=${season}&e=${episode}`,
-        source: 'global',
-      },
-      {
-        id: 'multiembed',
-        label: 'SuperEmbed',
-        url: `https://multiembed.mov/?video_id=${encodeURIComponent(imdbId)}&s=${season}&e=${episode}`,
-        source: 'global',
-      },
-      {
-        id: 'vidlink',
-        label: 'VidLink',
-        url: `https://vidlink.pro/tv/${encodeURIComponent(imdbId)}/${season}/${episode}`,
-        source: 'global',
-      },
-      {
-        id: 'vidsrc-icu',
-        label: 'VidSrc ICU',
-        url: `https://vidsrc.icu/embed/tv/${encodeURIComponent(imdbId)}/${season}/${episode}`,
-        source: 'global',
-      },
-      {
-        id: 'vidsrc-xyz',
-        label: 'VidSrc',
-        url: `https://vidsrc.xyz/embed/tv?imdb=${encodeURIComponent(imdbId)}&s=${season}&e=${episode}`,
-        source: 'global',
-      },
-    ];
-  }
-
-  return [
-    {
-      id: '2embed',
-      label: '2Embed',
-      url: `https://www.2embed.cc/embed/${encodeURIComponent(imdbId)}`,
-      source: 'global',
-    },
-    {
-      id: 'multiembed',
-      label: 'SuperEmbed',
-      url: `https://multiembed.mov/?video_id=${encodeURIComponent(imdbId)}`,
-      source: 'global',
-    },
-    {
-      id: 'vidlink',
-      label: 'VidLink',
-      url: `https://vidlink.pro/movie/${encodeURIComponent(imdbId)}`,
-      source: 'global',
-    },
-    {
-      id: 'vidsrc-icu',
-      label: 'VidSrc ICU',
-      url: `https://vidsrc.icu/embed/movie/${encodeURIComponent(imdbId)}`,
-      source: 'global',
-    },
-    {
-      id: 'vidsrc-xyz',
-      label: 'VidSrc',
-      url: `https://vidsrc.xyz/embed/movie?imdb=${encodeURIComponent(imdbId)}`,
-      source: 'global',
-    },
-  ];
 }
 
 // Fast parallel reachability/latency probe using no-cors fetch.
@@ -146,7 +62,7 @@ export const WatchPage: React.FC = () => {
 
   const [mode, setMode] = useState<'embed' | 'direct'>(state.stream?.url ? 'direct' : 'embed');
   const [shieldOn, setShieldOn] = useState(true); // Ad-Guard & Redirect Blocker ON by default!
-  const [servers, setServers] = useState<EmbedServer[]>([]);
+  const [servers, setServers] = useState<UnifiedServer[]>([]);
   const [activeServerId, setActiveServerId] = useState<string>('');
   const [probing, setProbing] = useState(false);
   const [serverMenuOpen, setServerMenuOpen] = useState(false);
@@ -200,47 +116,28 @@ export const WatchPage: React.FC = () => {
     };
   }, [detail?.genres?.[0], mediaType, id]);
 
-  // Build server list (ToonStream Hindi/Multi-Audio + Global) & auto-select fastest live server!
+  // Unified server engine (Verified ToonStream Hindi/Multi-Audio + Verified Live Global)
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
     setProbing(true);
 
     const run = async () => {
-      const globalList = buildGlobalServers(mediaType, id, season, epNum);
-      const tsList = detail?.name
-        ? await findToonStreamServers(detail.name, mediaType, season, epNum)
-        : [];
-
-      const combined: EmbedServer[] = [
-        ...tsList.map((t) => ({ ...t, status: 'checking' as const })),
-        ...globalList.map((g) => ({ ...g, status: 'checking' as const })),
-      ];
+      const unified = (await buildUnifiedServers(detail?.name, mediaType, id, season, epNum)).map(
+        (s) => ({ ...s, status: 'checking' as const })
+      );
 
       if (cancelled) return;
-      setServers(combined);
-      if (combined.length > 0) {
+      setServers(unified);
+      if (unified.length > 0) {
         setActiveServerId((prev) =>
-          combined.some((s) => s.id === prev) ? prev : combined[0].id
+          unified.some((s) => s.id === prev) ? prev : unified[0].id
         );
       }
 
-      // Parallel fast probe — rank by reliability priority first, NOT random race order!
-      const hostRank = (s: EmbedServer) => {
-        if (s.url.includes('streamruby')) return 0;
-        if (s.url.includes('abyss')) return 1;
-        if (s.url.includes('vidmoly')) return 2;
-        if (s.source === 'toonstream' && !s.url.includes('filesforever')) return 3;
-        if (s.id === 'vidlink') return 4;
-        if (s.id === '2embed') return 5;
-        if (s.id === 'multiembed') return 6;
-        if (s.url.includes('filesforever')) return 9; // often resets via Streamhg redirect
-        return 7;
-      };
-
       const results = await Promise.all(
-        combined.map(async (srv) => {
-          const res = await probeServer(srv.url, 4200);
+        unified.map(async (srv) => {
+          const res = await probeServer(srv.url, 4000);
           return {
             ...srv,
             status: res.ok ? ('online' as const) : ('slow' as const),
@@ -253,8 +150,7 @@ export const WatchPage: React.FC = () => {
       results.sort((a, b) => {
         if (a.status === 'online' && b.status !== 'online') return -1;
         if (b.status === 'online' && a.status !== 'online') return 1;
-        const rankDiff = hostRank(a) - hostRank(b);
-        if (rankDiff !== 0) return rankDiff;
+        if (a.rank !== b.rank) return a.rank - b.rank;
         return (a.latencyMs || 9999) - (b.latencyMs || 9999);
       });
       setServers(results);
@@ -405,11 +301,17 @@ export const WatchPage: React.FC = () => {
                                 }`}
                               />
                               <span className="truncate font-medium">{srv.label}</span>
-                              {srv.source === 'toonstream' && (
-                                <span className="rounded bg-white/15 px-1.5 py-0.5 text-[9.5px] font-semibold uppercase text-cyan-200">
-                                  Hindi
-                                </span>
-                              )}
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase ${
+                                  srv.tag === 'HINDI'
+                                    ? 'bg-cyan-500/20 text-cyan-200'
+                                    : srv.tag === 'BACKUP'
+                                    ? 'bg-white/10 text-white/45'
+                                    : 'bg-white/15 text-white/75'
+                                }`}
+                              >
+                                {srv.tag}
+                              </span>
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
                               {srv.status === 'online' && srv.latencyMs ? (
