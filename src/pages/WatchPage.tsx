@@ -62,7 +62,9 @@ export const WatchPage: React.FC = () => {
   const [recommendations, setRecommendations] = useState<MediaSummary[]>([]);
 
   const [mode, setMode] = useState<'embed' | 'direct'>(state.stream?.url ? 'direct' : 'embed');
-  const [shieldOn, setShieldOn] = useState(true); // Ad-Guard & Redirect Blocker ON by default!
+  // Smart Shield (default OFF sandbox so real players like Abyss/AutoEmbed/NontonGo never break)
+  // vs Strict Shield (sandbox ON to force-block popups/redirects).
+  const [shieldOn, setShieldOn] = useState(false);
   const [servers, setServers] = useState<UnifiedServer[]>([]);
   const [activeServerId, setActiveServerId] = useState<string>('');
   const [probing, setProbing] = useState(false);
@@ -337,17 +339,17 @@ export const WatchPage: React.FC = () => {
             onClick={() => setShieldOn((prev) => !prev)}
             title={
               shieldOn
-                ? 'Ad-Guard Shield ON: Popups & redirects blocked via strict iframe sandbox'
-                : 'Ad-Guard Shield OFF: Click to re-enable popup/redirect blocking'
+                ? 'Strict Shield ON: Blocks popups & redirects via iframe sandbox (turn off if a video refuses to load)'
+                : 'Smart Mode: Full player compatibility (click to enable Strict popup-blocking sandbox)'
             }
             className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition border ${
               shieldOn
                 ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35 hover:bg-emerald-500/30'
-                : 'bg-amber-500/15 text-amber-300 border-amber-400/30 hover:bg-amber-500/25'
+                : 'bg-white/[0.08] text-white/80 border-white/15 hover:bg-white/[0.15]'
             }`}
           >
             {shieldOn ? <Shield className="h-3.5 w-3.5" /> : <ShieldAlert className="h-3.5 w-3.5" />}
-            {shieldOn ? 'Shield ON' : 'Shield OFF'}
+            {shieldOn ? 'Shield: Strict' : 'Shield: Smart'}
           </button>
 
           {/* Mode toggle */}
@@ -383,7 +385,7 @@ export const WatchPage: React.FC = () => {
               src={activeServer.url}
               title={`${detail?.name || 'Video'} — ${activeServer.label}`}
               allowFullScreen
-              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen; accelerometer; gyroscope"
               referrerPolicy="no-referrer"
               sandbox={
                 shieldOn
@@ -398,7 +400,7 @@ export const WatchPage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#09090c] px-4 sm:px-6 py-3 text-[12px] text-white/60">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-emerald-400 font-medium">
-                {shieldOn ? '🛡️ Popups & redirects blocked' : '⚠️ Shield OFF'}
+                {shieldOn ? '🛡️ Strict sandbox ON (popups blocked)' : '⚡ Smart mode (best playback compatibility)'}
               </span>
               <span className="text-white/25">·</span>
               <span className="inline-flex items-center gap-1">
@@ -407,7 +409,7 @@ export const WatchPage: React.FC = () => {
               </span>
               <span className="hidden md:inline text-white/25">·</span>
               <span className="hidden md:inline text-white/45">
-                If a server says sandbox blocked, click <strong>Shield OFF</strong> or pick another server.
+                Getting popups? Switch to <strong>Shield: Strict</strong>. Video blocked? Switch to <strong>Shield: Smart</strong>.
               </span>
             </div>
 

@@ -76,18 +76,26 @@ export async function findToonStreamServers(
       ? (index.series[matchedKey]?.[`${season}:${episode}`] || [])
       : (index.movies[matchedKey] || []);
 
-  // Deduplicate and prefer known reliable hosts first (StreamRuby & Abyss beat FilesForever/Streamhg)
+  // Deduplicate and prefer VERIFIED working iframe hosts first.
+  // Live audit results:
+  // - abyssplayer.com: HTTP 200, XFO: none, plays real 1080p multi-audio!
+  // - streamruby.com: XFO: SAMEORIGIN + "Video unavailable" (demoted/skipped)
+  // - filesforever.link: often redirects to Streamhg which ISPs reset
+  const filtered = rawUrls.filter((u) => !u.includes('streamruby.com'));
+  const sourceList = filtered.length > 0 ? filtered : rawUrls;
+
   const priority = (u: string) => {
-    if (u.includes('streamruby')) return 0;
-    if (u.includes('abyss')) return 1;
-    if (u.includes('vidmoly')) return 2;
-    if (u.includes('upns')) return 3;
-    if (u.includes('gdmirror')) return 4;
-    if (u.includes('filesforever')) return 9; // often redirects to Streamhg which ISPs reset
+    if (u.includes('abyss')) return 0;
+    if (u.includes('vidmoly')) return 1;
+    if (u.includes('upns')) return 2;
+    if (u.includes('gdmirror')) return 3;
+    if (u.includes('raretoons')) return 4;
+    if (u.includes('filesforever')) return 9;
+    if (u.includes('streamruby')) return 10;
     return 5;
   };
 
-  const unique = Array.from(new Set(rawUrls)).sort((a, b) => priority(a) - priority(b));
+  const unique = Array.from(new Set(sourceList)).sort((a, b) => priority(a) - priority(b));
 
   return unique.slice(0, 6).map((url, idx) => ({
     id: `ts-${idx}-${hostLabel(url).toLowerCase()}`,
