@@ -228,15 +228,19 @@ export const DetailPage: React.FC = () => {
             )}
 
             <div className="mt-6 flex flex-wrap items-center gap-3">
-              {streams.length > 0 && (
-                <button
-                  onClick={() => handlePlayStream(streams[0])}
-                  className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3 text-[14px] font-semibold text-black hover:bg-white/90 transition"
-                >
-                  <Play className="h-4 w-4 fill-black" />
-                  Play Top Stream ({streams[0].resolution})
-                </button>
-              )}
+              <button
+                onClick={() =>
+                  navigate(`/watch/${mediaType}/${detail.id}`, {
+                    state: { detail, stream: streams[0], episode: selectedEpisode },
+                  })
+                }
+                className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3 text-[14px] font-semibold text-black hover:bg-white/90 transition"
+              >
+                <Play className="h-4 w-4 fill-black" />
+                {mediaType === 'series' && selectedEpisode
+                  ? `Watch S${selectedEpisode.season}E${selectedEpisode.episode} Now`
+                  : 'Watch Now'}
+              </button>
 
               <button
                 onClick={() => toggleWatchlist(detail)}
