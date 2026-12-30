@@ -62,9 +62,23 @@ export const WatchPage: React.FC = () => {
   const [recommendations, setRecommendations] = useState<MediaSummary[]>([]);
 
   const [mode, setMode] = useState<'embed' | 'direct'>(state.stream?.url ? 'direct' : 'embed');
-  // Smart Shield (default OFF sandbox so real players like Abyss/AutoEmbed/NontonGo never break)
-  // vs Strict Shield (sandbox ON to force-block popups/redirects).
-  const [shieldOn, setShieldOn] = useState(false);
+  // Persist Shield mode in localStorage (default Strict = ON so it never resets when changing movie/episode)
+  const [shieldOn, setShieldOn] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('rain_movies_shield_strict');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('rain_movies_shield_strict', String(shieldOn));
+    } catch {
+      // ignore storage errors
+    }
+  }, [shieldOn]);
   const [servers, setServers] = useState<UnifiedServer[]>([]);
   const [activeServerId, setActiveServerId] = useState<string>('');
   const [probing, setProbing] = useState(false);

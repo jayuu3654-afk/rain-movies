@@ -29,20 +29,20 @@ export function buildVerifiedGlobalServers(
   if (type === 'series') {
     return [
       {
+        id: 'nontongo',
+        label: 'NontonGo',
+        url: `https://www.nontongo.win/embed/tv/${id}/${season}/${episode}`,
+        source: 'global',
+        tag: 'DEFAULT',
+        rank: 0,
+      },
+      {
         id: 'autoembed',
         label: 'AutoEmbed',
         url: `https://autoembed.pro/embed/tv/${id}/${season}/${episode}`,
         source: 'global',
         tag: 'VERIFIED',
         rank: 10,
-      },
-      {
-        id: 'nontongo',
-        label: 'NontonGo',
-        url: `https://www.nontongo.win/embed/tv/${id}/${season}/${episode}`,
-        source: 'global',
-        tag: 'GLOBAL',
-        rank: 11,
       },
       {
         id: 'vidlink',
@@ -65,20 +65,20 @@ export function buildVerifiedGlobalServers(
 
   return [
     {
+      id: 'nontongo',
+      label: 'NontonGo',
+      url: `https://www.nontongo.win/embed/movie/${id}`,
+      source: 'global',
+      tag: 'DEFAULT',
+      rank: 0,
+    },
+    {
       id: 'autoembed',
       label: 'AutoEmbed',
       url: `https://autoembed.pro/embed/movie/${id}`,
       source: 'global',
       tag: 'VERIFIED',
       rank: 10,
-    },
-    {
-      id: 'nontongo',
-      label: 'NontonGo',
-      url: `https://www.nontongo.win/embed/movie/${id}`,
-      source: 'global',
-      tag: 'GLOBAL',
-      rank: 11,
     },
     {
       id: 'vidlink',
