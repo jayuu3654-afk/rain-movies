@@ -9,12 +9,18 @@ import {
   Play,
   Server,
   Settings,
+  Shield,
+  ShieldAlert,
   Subtitles,
+  Tv,
   Tv2,
+  Zap,
 } from 'lucide-react';
-import { getMediaDetail, getSubtitles } from '../lib/api';
-import { Episode, MediaDetail, MediaType, ParsedStream, SubtitleItem } from '../types/media';
+import { getCatalog, getMediaDetail, getSubtitles } from '../lib/api';
+import { findToonStreamServers } from '../lib/toonstream';
+import { Episode, MediaDetail, MediaSummary, MediaType, ParsedStream, SubtitleItem } from '../types/media';
 import { VideoPlayer } from '../components/VideoPlayer';
+import { MediaCard } from '../components/MediaCard';
 import { useApp } from '../context/AppContext';
 
 interface LocationState {
@@ -27,9 +33,12 @@ interface EmbedServer {
   id: string;
   label: string;
   url: string;
+  source: 'toonstream' | 'global';
+  status?: 'checking' | 'online' | 'slow';
+  latencyMs?: number;
 }
 
-function buildEmbedServers(
+function buildGlobalServers(
   type: MediaType,
   imdbId: string,
   season = 1,
@@ -38,60 +47,86 @@ function buildEmbedServers(
   if (type === 'series') {
     return [
       {
-        id: 'vidsrc-xyz',
-        label: 'Server 1 · VidSrc',
-        url: `https://vidsrc.xyz/embed/tv?imdb=${encodeURIComponent(imdbId)}&s=${season}&e=${episode}`,
-      },
-      {
-        id: 'vidsrc-icu',
-        label: 'Server 2 · VidSrc ICU',
-        url: `https://vidsrc.icu/embed/tv/${encodeURIComponent(imdbId)}/${season}/${episode}`,
-      },
-      {
         id: '2embed',
-        label: 'Server 3 · 2Embed',
+        label: '2Embed',
         url: `https://www.2embed.cc/embedtv/${encodeURIComponent(imdbId)}&s=${season}&e=${episode}`,
+        source: 'global',
       },
       {
         id: 'multiembed',
-        label: 'Server 4 · SuperEmbed',
+        label: 'SuperEmbed',
         url: `https://multiembed.mov/?video_id=${encodeURIComponent(imdbId)}&s=${season}&e=${episode}`,
+        source: 'global',
       },
       {
         id: 'vidlink',
-        label: 'Server 5 · VidLink',
+        label: 'VidLink',
         url: `https://vidlink.pro/tv/${encodeURIComponent(imdbId)}/${season}/${episode}`,
+        source: 'global',
+      },
+      {
+        id: 'vidsrc-icu',
+        label: 'VidSrc ICU',
+        url: `https://vidsrc.icu/embed/tv/${encodeURIComponent(imdbId)}/${season}/${episode}`,
+        source: 'global',
+      },
+      {
+        id: 'vidsrc-xyz',
+        label: 'VidSrc',
+        url: `https://vidsrc.xyz/embed/tv?imdb=${encodeURIComponent(imdbId)}&s=${season}&e=${episode}`,
+        source: 'global',
       },
     ];
   }
 
   return [
     {
-      id: 'vidsrc-xyz',
-      label: 'Server 1 · VidSrc',
-      url: `https://vidsrc.xyz/embed/movie?imdb=${encodeURIComponent(imdbId)}`,
-    },
-    {
-      id: 'vidsrc-icu',
-      label: 'Server 2 · VidSrc ICU',
-      url: `https://vidsrc.icu/embed/movie/${encodeURIComponent(imdbId)}`,
-    },
-    {
       id: '2embed',
-      label: 'Server 3 · 2Embed',
+      label: '2Embed',
       url: `https://www.2embed.cc/embed/${encodeURIComponent(imdbId)}`,
+      source: 'global',
     },
     {
       id: 'multiembed',
-      label: 'Server 4 · SuperEmbed',
+      label: 'SuperEmbed',
       url: `https://multiembed.mov/?video_id=${encodeURIComponent(imdbId)}`,
+      source: 'global',
     },
     {
       id: 'vidlink',
-      label: 'Server 5 · VidLink',
+      label: 'VidLink',
       url: `https://vidlink.pro/movie/${encodeURIComponent(imdbId)}`,
+      source: 'global',
+    },
+    {
+      id: 'vidsrc-icu',
+      label: 'VidSrc ICU',
+      url: `https://vidsrc.icu/embed/movie/${encodeURIComponent(imdbId)}`,
+      source: 'global',
+    },
+    {
+      id: 'vidsrc-xyz',
+      label: 'VidSrc',
+      url: `https://vidsrc.xyz/embed/movie?imdb=${encodeURIComponent(imdbId)}`,
+      source: 'global',
     },
   ];
+}
+
+// Fast parallel reachability/latency probe using no-cors fetch.
+// Resolves as soon as TCP/TLS+HTTP headers respond; rejects/times out if unreachable.
+async function probeServer(url: string, timeoutMs = 4500): Promise<{ ok: boolean; latencyMs: number }> {
+  const start = performance.now();
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    await fetch(url, { mode: 'no-cors', signal: controller.signal, cache: 'no-store' });
+    return { ok: true, latencyMs: Math.round(performance.now() - start) };
+  } catch {
+    return { ok: false, latencyMs: timeoutMs };
+  } finally {
+    window.clearTimeout(timer);
+  }
 }
 
 export const WatchPage: React.FC = () => {
@@ -105,38 +140,135 @@ export const WatchPage: React.FC = () => {
 
   const [detail, setDetail] = useState<MediaDetail | null>(state.detail || null);
   const [stream] = useState<ParsedStream | null>(state.stream || null);
-  const [episode] = useState<Episode | null>(state.episode || null);
+  const [activeEpisode, setActiveEpisode] = useState<Episode | null>(state.episode || null);
+  const [selectedSeason, setSelectedSeason] = useState<number>(state.episode?.season || 1);
   const [subtitles, setSubtitles] = useState<SubtitleItem[]>([]);
+  const [recommendations, setRecommendations] = useState<MediaSummary[]>([]);
 
   const [mode, setMode] = useState<'embed' | 'direct'>(state.stream?.url ? 'direct' : 'embed');
-  const [activeServerId, setActiveServerId] = useState<string>('vidsrc-xyz');
+  const [shieldOn, setShieldOn] = useState(true); // Ad-Guard & Redirect Blocker ON by default!
+  const [servers, setServers] = useState<EmbedServer[]>([]);
+  const [activeServerId, setActiveServerId] = useState<string>('');
+  const [probing, setProbing] = useState(false);
+
   const [customUrl, setCustomUrl] = useState('');
   const [activeUrl, setActiveUrl] = useState<string>(state.stream?.url || '');
   const [copied, setCopied] = useState(false);
 
-  const season = episode?.season || 1;
-  const epNum = episode?.episode || 1;
+  const season = activeEpisode?.season || selectedSeason || 1;
+  const epNum = activeEpisode?.episode || 1;
 
-  const servers = useMemo(
-    () => (id ? buildEmbedServers(mediaType, id, season, epNum) : []),
-    [mediaType, id, season, epNum]
-  );
-
-  const activeServer = servers.find((s) => s.id === activeServerId) || servers[0];
-
-  useEffect(() => {
-    if (!detail && id) {
-      getMediaDetail(mediaType, id).then(setDetail).catch(() => {});
-    }
-  }, [detail, id, mediaType]);
-
+  // Load title metadata if navigated directly
   useEffect(() => {
     if (!id) return;
-    getSubtitles(mediaType, id, episode?.season, episode?.episode)
+    let active = true;
+    getMediaDetail(mediaType, id)
+      .then((res) => {
+        if (!active) return;
+        setDetail(res);
+        if (mediaType === 'series' && res.videos && res.videos.length > 0 && !activeEpisode) {
+          setActiveEpisode(res.videos[0]);
+          setSelectedSeason(res.videos[0].season);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [id, mediaType]);
+
+  // Load subtitles for current episode/movie
+  useEffect(() => {
+    if (!id) return;
+    getSubtitles(mediaType, id, season, epNum)
       .then(setSubtitles)
       .catch(() => setSubtitles([]));
-  }, [mediaType, id, episode]);
+  }, [mediaType, id, season, epNum]);
 
+  // Load YouTube-style "Up Next / Similar" recommendations
+  useEffect(() => {
+    const genre = detail?.genres?.[0];
+    let active = true;
+    getCatalog(mediaType, 'top', genre ? { genre } : undefined)
+      .then((list) => {
+        if (!active) return;
+        setRecommendations(list.filter((x) => x.id !== id).slice(0, 12));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [detail?.genres?.[0], mediaType, id]);
+
+  // Build server list (ToonStream Hindi/Multi-Audio + Global) & auto-select fastest live server!
+  useEffect(() => {
+    if (!id) return;
+    let cancelled = false;
+    setProbing(true);
+
+    const run = async () => {
+      const globalList = buildGlobalServers(mediaType, id, season, epNum);
+      const tsList = detail?.name
+        ? await findToonStreamServers(detail.name, mediaType, season, epNum)
+        : [];
+
+      const combined: EmbedServer[] = [
+        ...tsList.map((t) => ({ ...t, status: 'checking' as const })),
+        ...globalList.map((g) => ({ ...g, status: 'checking' as const })),
+      ];
+
+      if (cancelled) return;
+      setServers(combined);
+      if (combined.length > 0) {
+        setActiveServerId((prev) =>
+          combined.some((s) => s.id === prev) ? prev : combined[0].id
+        );
+      }
+
+      // Parallel fast probe to pick the best live server
+      let bestPicked = false;
+      const results = await Promise.all(
+        combined.map(async (srv) => {
+          const res = await probeServer(srv.url, 4200);
+          if (!cancelled && res.ok && !bestPicked) {
+            // Prefer ToonStream live servers first, otherwise fastest responding server
+            bestPicked = true;
+            setActiveServerId(srv.id);
+          }
+          return { ...srv, status: res.ok ? ('online' as const) : ('slow' as const), latencyMs: res.latencyMs };
+        })
+      );
+
+      if (cancelled) return;
+      // Sort online ToonStream first, then fastest online global
+      results.sort((a, b) => {
+        if (a.status === 'online' && b.status !== 'online') return -1;
+        if (b.status === 'online' && a.status !== 'online') return 1;
+        if (a.source === 'toonstream' && b.source !== 'toonstream') return -1;
+        if (b.source === 'toonstream' && a.source !== 'toonstream') return 1;
+        return (a.latencyMs || 9999) - (b.latencyMs || 9999);
+      });
+      setServers(results);
+      setProbing(false);
+    };
+
+    run();
+    return () => {
+      cancelled = true;
+    };
+  }, [id, mediaType, detail?.name, season, epNum]);
+
+  const seasons = useMemo(() => {
+    if (!detail?.videos) return [];
+    return Array.from(new Set(detail.videos.map((v) => v.season))).sort((a, b) => a - b);
+  }, [detail]);
+
+  const seasonEpisodes = useMemo(() => {
+    if (!detail?.videos) return [];
+    return detail.videos.filter((v) => v.season === selectedSeason);
+  }, [detail, selectedSeason]);
+
+  const activeServer = servers.find((s) => s.id === activeServerId) || servers[0];
   const savedEntry = history.find((h) => h.imdb_id === id);
 
   const handleProgress = (seconds: number, duration: number) => {
@@ -144,10 +276,10 @@ export const WatchPage: React.FC = () => {
     saveProgress({
       imdb_id: id,
       media_type: mediaType,
-      season: episode?.season,
-      episode: episode?.episode,
+      season: activeEpisode?.season,
+      episode: activeEpisode?.episode,
       title: detail.name,
-      episode_title: episode?.title || episode?.name,
+      episode_title: activeEpisode?.title || activeEpisode?.name,
       poster: detail.poster,
       background: detail.background,
       stream_url: activeUrl,
@@ -156,15 +288,14 @@ export const WatchPage: React.FC = () => {
     });
   };
 
-  // Custom HTML5/HLS.js Apple-style player when direct/Debrid HTTPS URL is active
   if (mode === 'direct' && activeUrl) {
     return (
       <VideoPlayer
         src={activeUrl}
         title={detail?.name || 'Rain Movies'}
         subtitle={
-          episode
-            ? `S${episode.season} E${episode.episode} · ${episode.title || episode.name || ''}`
+          activeEpisode
+            ? `S${activeEpisode.season} E${activeEpisode.episode} · ${activeEpisode.title || activeEpisode.name || ''}`
             : stream?.filename
         }
         poster={detail?.background || detail?.poster}
@@ -177,9 +308,9 @@ export const WatchPage: React.FC = () => {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-black text-white">
+    <div className="min-h-screen bg-black text-white">
       {/* Apple frosted top bar */}
-      <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-black/80 px-4 sm:px-6 py-3 backdrop-blur-2xl">
+      <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-black/85 px-4 sm:px-6 py-3 backdrop-blur-2xl">
         <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={() => navigate(`/title/${mediaType}/${id}`)}
@@ -194,98 +325,137 @@ export const WatchPage: React.FC = () => {
             </h1>
             <p className="truncate text-[12px] text-white/55">
               {mediaType === 'series'
-                ? `Season ${season} · Episode ${epNum}${episode?.title ? ` — ${episode.title}` : ''}`
-                : stream?.filename || 'Instant Free Web Player'}
+                ? `Season ${season} · Episode ${epNum}${activeEpisode?.title ? ` — ${activeEpisode.title}` : ''}`
+                : stream?.filename || 'Instant Web Player'}
             </p>
           </div>
         </div>
 
-        {/* Mode toggle */}
-        <div className="flex items-center gap-1 rounded-full bg-white/[0.06] p-1 border border-white/10">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Ad-Guard / Redirect Blocker Shield */}
           <button
-            onClick={() => setMode('embed')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition ${
-              mode === 'embed' ? 'bg-white text-black' : 'text-white/70 hover:text-white'
+            onClick={() => setShieldOn((prev) => !prev)}
+            title={
+              shieldOn
+                ? 'Ad-Guard Shield ON: Popups & redirects blocked via strict iframe sandbox'
+                : 'Ad-Guard Shield OFF: Click to re-enable popup/redirect blocking'
+            }
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition border ${
+              shieldOn
+                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35 hover:bg-emerald-500/30'
+                : 'bg-amber-500/15 text-amber-300 border-amber-400/30 hover:bg-amber-500/25'
             }`}
           >
-            <Tv2 className="h-3.5 w-3.5" />
-            Web Player (Free)
+            {shieldOn ? <Shield className="h-3.5 w-3.5" /> : <ShieldAlert className="h-3.5 w-3.5" />}
+            {shieldOn ? 'Shield ON' : 'Shield OFF'}
           </button>
-          <button
-            onClick={() => setMode('direct')}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition ${
-              mode === 'direct' ? 'bg-white text-black' : 'text-white/70 hover:text-white'
-            }`}
-          >
-            <Link2 className="h-3.5 w-3.5" />
-            Torrentio / Debrid
-          </button>
+
+          {/* Mode toggle */}
+          <div className="flex items-center gap-1 rounded-full bg-white/[0.06] p-1 border border-white/10">
+            <button
+              onClick={() => setMode('embed')}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[12px] font-medium transition ${
+                mode === 'embed' ? 'bg-white text-black' : 'text-white/70 hover:text-white'
+              }`}
+            >
+              <Tv2 className="h-3.5 w-3.5" />
+              Player
+            </button>
+            <button
+              onClick={() => setMode('direct')}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[12px] font-medium transition ${
+                mode === 'direct' ? 'bg-white text-black' : 'text-white/70 hover:text-white'
+              }`}
+            >
+              <Link2 className="h-3.5 w-3.5" />
+              Torrentio
+            </button>
+          </div>
         </div>
       </header>
 
       {mode === 'embed' && activeServer ? (
-        <main className="flex flex-1 flex-col">
-          {/* Server switcher strip */}
+        <main className="mx-auto w-full max-w-[1440px]">
+          {/* Auto-probed server switcher */}
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar border-b border-white/[0.08] bg-[#09090c] px-4 sm:px-6 py-2.5">
-            <span className="inline-flex items-center gap-1.5 shrink-0 text-[11.5px] font-medium text-white/45 mr-1">
-              <Server className="h-3.5 w-3.5" />
-              Servers:
+            <span className="inline-flex items-center gap-1.5 shrink-0 text-[11.5px] font-medium text-white/50 mr-1">
+              {probing ? <Zap className="h-3.5 w-3.5 text-amber-400 animate-pulse" /> : <Server className="h-3.5 w-3.5" />}
+              {probing ? 'Testing...' : 'Servers:'}
             </span>
-            {servers.map((srv) => (
-              <button
-                key={srv.id}
-                onClick={() => setActiveServerId(srv.id)}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition ${
-                  srv.id === activeServer.id
-                    ? 'bg-[#2997FF] text-white'
-                    : 'bg-white/[0.06] text-white/70 border border-white/[0.08] hover:bg-white/[0.14] hover:text-white'
-                }`}
-              >
-                {srv.label}
-              </button>
-            ))}
+            {servers.map((srv) => {
+              const active = srv.id === activeServer.id;
+              return (
+                <button
+                  key={srv.id}
+                  onClick={() => setActiveServerId(srv.id)}
+                  className={`inline-flex items-center gap-1.5 shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-medium transition ${
+                    active
+                      ? 'bg-[#2997FF] text-white'
+                      : 'bg-white/[0.06] text-white/75 border border-white/[0.08] hover:bg-white/[0.14] hover:text-white'
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      srv.status === 'online'
+                        ? 'bg-emerald-400'
+                        : srv.status === 'slow'
+                        ? 'bg-white/30'
+                        : 'bg-amber-400 animate-pulse'
+                    }`}
+                  />
+                  {srv.label}
+                  {srv.source === 'toonstream' && (
+                    <span className="rounded bg-white/15 px-1 text-[9.5px] uppercase">Hindi</span>
+                  )}
+                </button>
+              );
+            })}
           </div>
 
-          {/* Full-width embedded player */}
-          <div className="relative flex-1 bg-black min-h-[70vh]">
+          {/* Player iframe with strict Ad-Guard Sandbox */}
+          <div className="relative w-full bg-black aspect-video max-h-[76vh]">
             <iframe
-              key={activeServer.url}
+              key={`${activeServer.url}-${shieldOn ? 's1' : 's0'}`}
               src={activeServer.url}
               title={`${detail?.name || 'Video'} — ${activeServer.label}`}
               allowFullScreen
               allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-              referrerPolicy="origin"
-              className="h-[calc(100vh-145px)] min-h-[480px] w-full border-0 bg-black"
+              referrerPolicy="no-referrer"
+              sandbox={
+                shieldOn
+                  ? 'allow-scripts allow-same-origin allow-presentation allow-forms'
+                  : undefined
+              }
+              className="h-full w-full border-0 bg-black"
             />
           </div>
 
-          {/* Bottom quick Torrentio bar */}
-          <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[#09090c] px-4 sm:px-6 py-3 text-[12px] text-white/60">
-            <div className="flex items-center gap-2">
-              <Subtitles className="h-3.5 w-3.5 text-white/45" />
-              <span>{subtitles.length} OpenSubtitles tracks found</span>
-              <span className="hidden sm:inline text-white/25">·</span>
-              <span className="hidden sm:inline text-white/45">
-                If a server buffers or shows ads, try another server above.
+          {/* Status & Quick Actions Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#09090c] px-4 sm:px-6 py-3 text-[12px] text-white/60">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-emerald-400 font-medium">
+                {shieldOn ? '🛡️ Popups & redirects blocked' : '⚠️ Shield OFF'}
+              </span>
+              <span className="text-white/25">·</span>
+              <span className="inline-flex items-center gap-1">
+                <Subtitles className="h-3.5 w-3.5" />
+                {subtitles.length} OpenSubtitles ready
+              </span>
+              <span className="hidden md:inline text-white/25">·</span>
+              <span className="hidden md:inline text-white/45">
+                If a server says sandbox blocked, click <strong>Shield OFF</strong> or pick another server.
               </span>
             </div>
 
             {stream && (
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-2">
                 {stream.stremioUrl && (
-                  <a
-                    href={stream.stremioUrl}
-                    className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-3 py-1 text-white/85 hover:bg-white/15"
-                  >
-                    <ExternalLink className="h-3 w-3" />
-                    Stremio
+                  <a href={stream.stremioUrl} className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-3 py-1 text-white/85 hover:bg-white/15">
+                    <ExternalLink className="h-3 w-3" /> Stremio
                   </a>
                 )}
                 {stream.vlcUrl && (
-                  <a
-                    href={stream.vlcUrl}
-                    className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-3 py-1 text-white/85 hover:bg-white/15"
-                  >
+                  <a href={stream.vlcUrl} className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-3 py-1 text-white/85 hover:bg-white/15">
                     VLC
                   </a>
                 )}
@@ -304,10 +474,101 @@ export const WatchPage: React.FC = () => {
                 )}
               </div>
             )}
-          </footer>
+          </div>
+
+          {/* BELOW PLAYER: Season & Episode Picker (Series) */}
+          <div className="px-4 sm:px-6 lg:px-10 py-8 space-y-12">
+            {mediaType === 'series' && seasons.length > 0 && (
+              <section className="rounded-3xl glass p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                  <div className="flex items-center gap-2">
+                    <Tv className="h-4 w-4 text-[#2997FF]" />
+                    <h2 className="text-[18px] font-semibold text-white">Seasons & Episodes</h2>
+                  </div>
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                    {seasons.map((s) => (
+                      <button
+                        key={s}
+                        onClick={() => setSelectedSeason(s)}
+                        className={`shrink-0 rounded-full px-4 py-1.5 text-[12px] font-medium transition ${
+                          selectedSeason === s
+                            ? 'bg-white text-black'
+                            : 'bg-white/[0.07] text-white/70 hover:bg-white/[0.15]'
+                        }`}
+                      >
+                        Season {s}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 max-h-[420px] overflow-y-auto pr-1">
+                  {seasonEpisodes.map((ep) => {
+                    const isCurrent = ep.season === season && ep.episode === epNum;
+                    return (
+                      <button
+                        key={ep.id}
+                        onClick={() => {
+                          setActiveEpisode(ep);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className={`flex gap-3 rounded-2xl p-2.5 text-left transition border ${
+                          isCurrent
+                            ? 'bg-[#2997FF]/20 border-[#2997FF]/50'
+                            : 'bg-white/[0.03] border-white/[0.06] hover:bg-white/[0.09]'
+                        }`}
+                      >
+                        <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-xl bg-white/[0.06]">
+                          {ep.thumbnail ? (
+                            <img src={ep.thumbnail} alt="" className="h-full w-full object-cover" />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-[11px] text-white/45">
+                              S{ep.season}E{ep.episode}
+                            </div>
+                          )}
+                          {isCurrent && (
+                            <div className="absolute inset-0 flex items-center justify-center bg-black/50">
+                              <Play className="h-4 w-4 fill-white text-white" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[11px] font-semibold text-[#2997FF]">
+                            EP {ep.episode} {isCurrent ? '· Playing' : ''}
+                          </p>
+                          <p className="truncate text-[13px] font-medium text-white">
+                            {ep.title || ep.name || `Episode ${ep.episode}`}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* BELOW PLAYER: YouTube-style Up Next / Similar Titles */}
+            {recommendations.length > 0 && (
+              <section>
+                <div className="mb-5">
+                  <h2 className="text-[20px] font-semibold tracking-tight text-white">
+                    More Like This
+                  </h2>
+                  <p className="text-[13px] text-white/45">
+                    Recommended {mediaType === 'series' ? 'series' : 'movies'} based on {detail?.genres?.[0] || 'trending'}
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-5">
+                  {recommendations.map((item) => (
+                    <MediaCard key={`${item.type}-${item.id}`} item={item} />
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
         </main>
       ) : (
-        <main className="flex flex-1 items-center justify-center px-5 py-14">
+        <main className="flex min-h-[80vh] items-center justify-center px-5 py-14">
           <div className="w-full max-w-2xl rounded-3xl glass-strong p-6 sm:p-8 shadow-2xl">
             <h2 className="text-xl font-bold text-white tracking-tight">
               Torrentio / Debrid Direct Playback
@@ -315,36 +576,23 @@ export const WatchPage: React.FC = () => {
             {stream && (
               <p className="mt-1.5 text-[13px] text-white/55 break-all">{stream.filename}</p>
             )}
-
             <p className="mt-4 text-[13.5px] leading-relaxed text-white/65">
-              For free instant browser playback without any API key, switch back to{' '}
-              <button
-                onClick={() => setMode('embed')}
-                className="font-semibold text-[#2997FF] hover:underline"
-              >
-                Web Player (Free)
+              For instant free browser playback with Ad-Guard Shield, switch back to{' '}
+              <button onClick={() => setMode('embed')} className="font-semibold text-[#2997FF] hover:underline">
+                Player
               </button>
-              . To play raw Torrentio magnet streams, use one of these options:
+              . Or open this raw Torrentio magnet in:
             </p>
-
             {stream && (
               <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 {stream.stremioUrl && (
-                  <a
-                    href={stream.stremioUrl}
-                    className="flex items-center justify-center gap-2 rounded-full bg-white py-2.5 text-[13px] font-semibold text-black hover:bg-white/90 transition"
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                    Open in Stremio
+                  <a href={stream.stremioUrl} className="flex items-center justify-center gap-2 rounded-full bg-white py-2.5 text-[13px] font-semibold text-black hover:bg-white/90 transition">
+                    <ExternalLink className="h-4 w-4" /> Open in Stremio
                   </a>
                 )}
                 {stream.vlcUrl && (
-                  <a
-                    href={stream.vlcUrl}
-                    className="flex items-center justify-center gap-2 rounded-full bg-white/10 border border-white/15 py-2.5 text-[13px] font-medium text-white hover:bg-white/20 transition"
-                  >
-                    <Play className="h-4 w-4" />
-                    Open in VLC
+                  <a href={stream.vlcUrl} className="flex items-center justify-center gap-2 rounded-full bg-white/10 border border-white/15 py-2.5 text-[13px] font-medium text-white hover:bg-white/20 transition">
+                    <Play className="h-4 w-4" /> Open in VLC
                   </a>
                 )}
                 <button
@@ -378,19 +626,16 @@ export const WatchPage: React.FC = () => {
                   onClick={() => setActiveUrl(customUrl.trim())}
                   className="inline-flex items-center justify-center gap-2 rounded-full bg-[#2997FF] px-6 py-2.5 text-[13.5px] font-semibold text-white hover:bg-[#1f88f0] disabled:opacity-45 transition"
                 >
-                  <Play className="h-4 w-4 fill-white" />
-                  Play Now
+                  <Play className="h-4 w-4 fill-white" /> Play Now
                 </button>
               </div>
-
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[12px] text-white/50">
                 <span className="inline-flex items-center gap-1.5">
                   <Subtitles className="h-3.5 w-3.5" />
                   {subtitles.length} OpenSubtitles tracks ready across all languages
                 </span>
                 <Link to="/settings" className="inline-flex items-center gap-1 text-[#2997FF] hover:underline">
-                  <Settings className="h-3.5 w-3.5" />
-                  Add Debrid Key (Real-Debrid / TorBox)
+                  <Settings className="h-3.5 w-3.5" /> Add Debrid Key
                 </Link>
               </div>
             </div>
