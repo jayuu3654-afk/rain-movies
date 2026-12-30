@@ -339,8 +339,8 @@ export const WatchPage: React.FC = () => {
             onClick={() => setShieldOn((prev) => !prev)}
             title={
               shieldOn
-                ? 'Strict Shield ON: Blocks popups & redirects via iframe sandbox (turn off if a video refuses to load)'
-                : 'Smart Mode: Full player compatibility (click to enable Strict popup-blocking sandbox)'
+                ? 'Strict Shield ON (applies to next load/server without interrupting playback)'
+                : 'Smart Mode ON (full compatibility — click for Strict popup blocking on next load)'
             }
             className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition border ${
               shieldOn
@@ -378,10 +378,10 @@ export const WatchPage: React.FC = () => {
 
       {mode === 'embed' && activeServer ? (
         <main className="mx-auto w-full max-w-[1440px]">
-          {/* Player iframe with strict Ad-Guard Sandbox */}
+          {/* Player iframe — key excludes shieldOn so toggling Shield never restarts the movie */}
           <div className="relative w-full bg-black aspect-video max-h-[82vh]">
             <iframe
-              key={`${activeServer.url}-${shieldOn ? 's1' : 's0'}`}
+              key={activeServer.url}
               src={activeServer.url}
               title={`${detail?.name || 'Video'} — ${activeServer.label}`}
               allowFullScreen
