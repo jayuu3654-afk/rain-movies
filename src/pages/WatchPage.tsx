@@ -225,30 +225,42 @@ export const WatchPage: React.FC = () => {
         );
       }
 
-      // Parallel fast probe to pick the best live server
-      let bestPicked = false;
+      // Parallel fast probe — rank by reliability priority first, NOT random race order!
+      const hostRank = (s: EmbedServer) => {
+        if (s.url.includes('streamruby')) return 0;
+        if (s.url.includes('abyss')) return 1;
+        if (s.url.includes('vidmoly')) return 2;
+        if (s.source === 'toonstream' && !s.url.includes('filesforever')) return 3;
+        if (s.id === 'vidlink') return 4;
+        if (s.id === '2embed') return 5;
+        if (s.id === 'multiembed') return 6;
+        if (s.url.includes('filesforever')) return 9; // often resets via Streamhg redirect
+        return 7;
+      };
+
       const results = await Promise.all(
         combined.map(async (srv) => {
           const res = await probeServer(srv.url, 4200);
-          if (!cancelled && res.ok && !bestPicked) {
-            // Prefer ToonStream live servers first, otherwise fastest responding server
-            bestPicked = true;
-            setActiveServerId(srv.id);
-          }
-          return { ...srv, status: res.ok ? ('online' as const) : ('slow' as const), latencyMs: res.latencyMs };
+          return {
+            ...srv,
+            status: res.ok ? ('online' as const) : ('slow' as const),
+            latencyMs: res.latencyMs,
+          };
         })
       );
 
       if (cancelled) return;
-      // Sort online ToonStream first, then fastest online global
       results.sort((a, b) => {
         if (a.status === 'online' && b.status !== 'online') return -1;
         if (b.status === 'online' && a.status !== 'online') return 1;
-        if (a.source === 'toonstream' && b.source !== 'toonstream') return -1;
-        if (b.source === 'toonstream' && a.source !== 'toonstream') return 1;
+        const rankDiff = hostRank(a) - hostRank(b);
+        if (rankDiff !== 0) return rankDiff;
         return (a.latencyMs || 9999) - (b.latencyMs || 9999);
       });
       setServers(results);
+      if (results.length > 0) {
+        setActiveServerId(results[0].id);
+      }
       setProbing(false);
     };
 
@@ -447,33 +459,47 @@ export const WatchPage: React.FC = () => {
               </span>
             </div>
 
-            {stream && (
-              <div className="flex items-center gap-2">
-                {stream.stremioUrl && (
-                  <a href={stream.stremioUrl} className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-3 py-1 text-white/85 hover:bg-white/15">
-                    <ExternalLink className="h-3 w-3" /> Stremio
-                  </a>
-                )}
-                {stream.vlcUrl && (
-                  <a href={stream.vlcUrl} className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-3 py-1 text-white/85 hover:bg-white/15">
-                    VLC
-                  </a>
-                )}
-                {stream.magnetUrl && (
-                  <button
-                    onClick={async () => {
-                      await navigator.clipboard.writeText(stream.magnetUrl || '');
-                      setCopied(true);
-                      window.setTimeout(() => setCopied(false), 1800);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-3 py-1 text-white/85 hover:bg-white/15"
-                  >
-                    {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
-                    {copied ? 'Copied' : 'Magnet'}
-                  </button>
-                )}
-              </div>
-            )}
+            <div className="flex items-center gap-2">
+              {servers.length > 1 && (
+                <button
+                  onClick={() => {
+                    const idx = servers.findIndex((s) => s.id === activeServer.id);
+                    const next = servers[(idx + 1) % servers.length];
+                    if (next) setActiveServerId(next.id);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#2997FF]/20 border border-[#2997FF]/35 px-3 py-1 text-[#7cc1ff] font-medium hover:bg-[#2997FF]/30 transition"
+                >
+                  Next Server →
+                </button>
+              )}
+              {stream && (
+                <>
+                  {stream.stremioUrl && (
+                    <a href={stream.stremioUrl} className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-3 py-1 text-white/85 hover:bg-white/15">
+                      <ExternalLink className="h-3 w-3" /> Stremio
+                    </a>
+                  )}
+                  {stream.vlcUrl && (
+                    <a href={stream.vlcUrl} className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-3 py-1 text-white/85 hover:bg-white/15">
+                      VLC
+                    </a>
+                  )}
+                  {stream.magnetUrl && (
+                    <button
+                      onClick={async () => {
+                        await navigator.clipboard.writeText(stream.magnetUrl || '');
+                        setCopied(true);
+                        window.setTimeout(() => setCopied(false), 1800);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-3 py-1 text-white/85 hover:bg-white/15"
+                    >
+                      {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                      {copied ? 'Copied' : 'Magnet'}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
           </div>
 
           {/* BELOW PLAYER: Season & Episode Picker (Series) */}

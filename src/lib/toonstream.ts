@@ -76,13 +76,15 @@ export async function findToonStreamServers(
       ? (index.series[matchedKey]?.[`${season}:${episode}`] || [])
       : (index.movies[matchedKey] || []);
 
-  // Deduplicate and prefer known healthy hosts first
+  // Deduplicate and prefer known reliable hosts first (StreamRuby & Abyss beat FilesForever/Streamhg)
   const priority = (u: string) => {
     if (u.includes('streamruby')) return 0;
     if (u.includes('abyss')) return 1;
-    if (u.includes('filesforever')) return 2;
-    if (u.includes('vidmoly')) return 3;
-    return 4;
+    if (u.includes('vidmoly')) return 2;
+    if (u.includes('upns')) return 3;
+    if (u.includes('gdmirror')) return 4;
+    if (u.includes('filesforever')) return 9; // often redirects to Streamhg which ISPs reset
+    return 5;
   };
 
   const unique = Array.from(new Set(rawUrls)).sort((a, b) => priority(a) - priority(b));
