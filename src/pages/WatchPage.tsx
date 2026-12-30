@@ -16,7 +16,7 @@ import {
   Tv2,
 } from 'lucide-react';
 import { getCatalog, getMediaDetail, getSubtitles } from '../lib/api';
-import { buildUnifiedServers, UnifiedServer } from '../lib/servers';
+import { buildUnifiedServers, buildVerifiedGlobalServers, UnifiedServer } from '../lib/servers';
 import { Episode, MediaDetail, MediaSummary, MediaType, ParsedStream, SubtitleItem } from '../types/media';
 import { VideoPlayer } from '../components/VideoPlayer';
 import { MediaCard } from '../components/MediaCard';
@@ -79,17 +79,20 @@ export const WatchPage: React.FC = () => {
       // ignore storage errors
     }
   }, [shieldOn]);
-  const [servers, setServers] = useState<UnifiedServer[]>([]);
-  const [activeServerId, setActiveServerId] = useState<string>('');
+  const season = activeEpisode?.season || selectedSeason || 1;
+  const epNum = activeEpisode?.episode || 1;
+
+  // Initialize immediately with NontonGo/Global servers so there is ZERO flash of the Debrid/Torrentio screen
+  const [servers, setServers] = useState<UnifiedServer[]>(() =>
+    id ? buildVerifiedGlobalServers(mediaType, id, season, epNum) : []
+  );
+  const [activeServerId, setActiveServerId] = useState<string>('nontongo');
   const [probing, setProbing] = useState(false);
   const [serverMenuOpen, setServerMenuOpen] = useState(false);
 
   const [customUrl, setCustomUrl] = useState('');
   const [activeUrl, setActiveUrl] = useState<string>(state.stream?.url || '');
   const [copied, setCopied] = useState(false);
-
-  const season = activeEpisode?.season || selectedSeason || 1;
-  const epNum = activeEpisode?.episode || 1;
 
   // Load title metadata if navigated directly
   useEffect(() => {
@@ -390,24 +393,30 @@ export const WatchPage: React.FC = () => {
         </div>
       </header>
 
-      {mode === 'embed' && activeServer ? (
+      {mode === 'embed' ? (
         <main className="mx-auto w-full max-w-[1440px]">
           {/* Player iframe — key excludes shieldOn so toggling Shield never restarts the movie */}
           <div className="relative w-full bg-black aspect-video max-h-[82vh]">
-            <iframe
-              key={activeServer.url}
-              src={activeServer.url}
-              title={`${detail?.name || 'Video'} — ${activeServer.label}`}
-              allowFullScreen
-              allow="autoplay; encrypted-media; picture-in-picture; fullscreen; accelerometer; gyroscope"
-              referrerPolicy="no-referrer"
-              sandbox={
-                shieldOn
-                  ? 'allow-scripts allow-same-origin allow-presentation allow-forms'
-                  : undefined
-              }
-              className="h-full w-full border-0 bg-black"
-            />
+            {activeServer ? (
+              <iframe
+                key={activeServer.url}
+                src={activeServer.url}
+                title={`${detail?.name || 'Video'} — ${activeServer.label}`}
+                allowFullScreen
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen; accelerometer; gyroscope"
+                referrerPolicy="no-referrer"
+                sandbox={
+                  shieldOn
+                    ? 'allow-scripts allow-same-origin allow-presentation allow-forms'
+                    : undefined
+                }
+                className="h-full w-full border-0 bg-black"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center bg-black text-white/60 text-sm">
+                Loading player...
+              </div>
+            )}
           </div>
 
           {/* Status & Quick Actions Bar */}
