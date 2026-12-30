@@ -20,6 +20,7 @@ import { buildUnifiedServers, UnifiedServer } from '../lib/servers';
 import { Episode, MediaDetail, MediaSummary, MediaType, ParsedStream, SubtitleItem } from '../types/media';
 import { VideoPlayer } from '../components/VideoPlayer';
 import { MediaCard } from '../components/MediaCard';
+import { DirectStreamsPanel } from '../components/DirectStreamsPanel';
 import { useApp } from '../context/AppContext';
 
 interface LocationState {
@@ -452,6 +453,21 @@ export const WatchPage: React.FC = () => {
               )}
             </div>
           </div>
+
+          {/* Standalone Reverse-Engineered Direct Streams & Extractors (separate from existing servers) */}
+          {id && (
+            <DirectStreamsPanel
+              mediaType={mediaType}
+              imdbId={id}
+              season={season}
+              episode={epNum}
+              onPlayDirect={(url) => {
+                setActiveUrl(url);
+                setMode('direct');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+          )}
 
           {/* BELOW PLAYER: Season & Episode Picker (Series) */}
           <div className="px-4 sm:px-6 lg:px-10 py-8 space-y-12">
