@@ -403,8 +403,8 @@ export const WatchPage: React.FC = () => {
                 src={activeServer.url}
                 title={`${detail?.name || 'Video'} — ${activeServer.label}`}
                 allowFullScreen
-                allow="autoplay; encrypted-media; picture-in-picture; fullscreen; accelerometer; gyroscope"
-                referrerPolicy="no-referrer"
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen; accelerometer; gyroscope; clipboard-write"
+                referrerPolicy="origin-when-cross-origin"
                 sandbox={
                   shieldOn
                     ? 'allow-scripts allow-same-origin allow-presentation allow-forms'
